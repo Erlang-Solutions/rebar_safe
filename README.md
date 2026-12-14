@@ -153,7 +153,8 @@ to fetch the SAFE binary; after that they work offline.
 ## Security
 
 The plugin verifies SHA256 checksums on every binary download and uses
-TLS with the `certifi` CA bundle for all network operations. 
+TLS (OTP `httpc` with peer and hostname verification against the
+OS trust store via `public_key:cacerts_get/0`) for all network operations.
 
 ## License
 
