@@ -133,7 +133,13 @@ jobs:
       matrix:
         otp: ['25', '26', '27', '28']
         os: [ubuntu-latest, macos-latest]
+        exclude:
+          # hex.pm has no OTP 25 builds for ubuntu-latest (26.04)
+          - os: ubuntu-latest
+            otp: '25'
         include:
+          - os: ubuntu-24.04
+            otp: '25'
           # arm64 Linux — aarch64
           - os: ubuntu-24.04-arm
             otp: '27'

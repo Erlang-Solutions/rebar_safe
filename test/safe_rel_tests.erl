@@ -54,12 +54,12 @@ verify_checksum_whitespace_test() ->
 %%====================================================================
 
 fetch_versions_success_test() ->
-    meck:new(hackney, [passthrough]),
+    meck:new(httpc, [unstick, passthrough]),
     Body = jsx:encode(#{
         <<"1.4.0">> => #{<<"linux-x86_64">> => <<"abc">>, <<"macos-x86_64">> => <<"def">>}
     }),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-        {ok, 200, [], Body}
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+        {ok, {{"HTTP/1.1", 200, ""}, [], Body}}
     end),
     try
         Result = safe_rel:fetch_versions(),
@@ -67,43 +67,43 @@ fetch_versions_success_test() ->
         {ok, Map} = Result,
         ?assert(maps:is_key(<<"1.4.0">>, Map))
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 fetch_versions_http_error_test() ->
-    meck:new(hackney, [passthrough]),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-        {ok, 500, [], <<>>}
+    meck:new(httpc, [unstick, passthrough]),
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+        {ok, {{"HTTP/1.1", 500, ""}, [], <<>>}}
     end),
     try
         Result = safe_rel:fetch_versions(),
         ?assertMatch({error, {manifest_fetch_failed, _}}, Result)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 fetch_versions_request_failed_test() ->
-    meck:new(hackney, [passthrough]),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
+    meck:new(httpc, [unstick, passthrough]),
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
         {error, {failed_connect, []}}
     end),
     try
         Result = safe_rel:fetch_versions(),
         ?assertMatch({error, {manifest_fetch_failed, _}}, Result)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 fetch_versions_parse_failed_test() ->
-    meck:new(hackney, [passthrough]),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-        {ok, 200, [], <<"not valid json!!">>}
+    meck:new(httpc, [unstick, passthrough]),
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+        {ok, {{"HTTP/1.1", 200, ""}, [], <<"not valid json!!">>}}
     end),
     try
         Result = safe_rel:fetch_versions(),
         ?assertMatch({error, {manifest_parse_failed, _}}, Result)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 %%====================================================================
@@ -111,14 +111,14 @@ fetch_versions_parse_failed_test() ->
 %%====================================================================
 
 get_latest_compatible_version_success_test() ->
-    meck:new(hackney, [passthrough]),
+    meck:new(httpc, [unstick, passthrough]),
     Body = jsx:encode(#{
         <<"1.4.1">> => #{<<"linux-x86_64">> => <<"abc">>, <<"macos-x86_64">> => <<"def">>},
         <<"1.4.0">> => #{<<"linux-x86_64">> => <<"ghi">>, <<"macos-x86_64">> => <<"jkl">>},
         <<"1.3.0">> => #{<<"linux-x86_64">> => <<"mno">>, <<"macos-x86_64">> => <<"pqr">>}
     }),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-        {ok, 200, [], Body}
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+        {ok, {{"HTTP/1.1", 200, ""}, [], Body}}
     end),
     try
         Result = safe_rel:get_latest_compatible_version(<<"~> 1.4">>),
@@ -126,17 +126,17 @@ get_latest_compatible_version_success_test() ->
         {ok, Version, _Checksums} = Result,
         ?assertEqual(<<"1.4.1">>, Version)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 get_latest_compatible_version_filters_rc_test() ->
-    meck:new(hackney, [passthrough]),
+    meck:new(httpc, [unstick, passthrough]),
     Body = jsx:encode(#{
         <<"1.4.0">> => #{<<"linux-x86_64">> => <<"abc">>},
         <<"1.4.1-rc1">> => #{<<"linux-x86_64">> => <<"def">>}
     }),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-        {ok, 200, [], Body}
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+        {ok, {{"HTTP/1.1", 200, ""}, [], Body}}
     end),
     try
         %% a stable constraint should filter out rc versions
@@ -145,17 +145,17 @@ get_latest_compatible_version_filters_rc_test() ->
         {ok, Version, _} = Result,
         ?assertEqual(<<"1.4.0">>, Version)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 get_latest_compatible_version_includes_rc_test() ->
-    meck:new(hackney, [passthrough]),
+    meck:new(httpc, [unstick, passthrough]),
     Body = jsx:encode(#{
         <<"1.4.0">> => #{<<"linux-x86_64">> => <<"abc">>},
         <<"1.4.1-rc1">> => #{<<"linux-x86_64">> => <<"def">>}
     }),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-        {ok, 200, [], Body}
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+        {ok, {{"HTTP/1.1", 200, ""}, [], Body}}
     end),
     try
         %% a prerelease constraint should include rc versions
@@ -164,34 +164,34 @@ get_latest_compatible_version_includes_rc_test() ->
         {ok, Version, _} = Result,
         ?assertEqual(<<"1.4.1-rc1">>, Version)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 get_latest_compatible_version_no_compatible_test() ->
-    meck:new(hackney, [passthrough]),
+    meck:new(httpc, [unstick, passthrough]),
     Body = jsx:encode(#{
         <<"2.0.0">> => #{<<"linux-x86_64">> => <<"abc">>}
     }),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-        {ok, 200, [], Body}
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+        {ok, {{"HTTP/1.1", 200, ""}, [], Body}}
     end),
     try
         Result = safe_rel:get_latest_compatible_version(<<"~> 1.4">>),
         ?assertEqual({error, no_compatible_version}, Result)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 get_latest_compatible_version_fetch_error_test() ->
-    meck:new(hackney, [passthrough]),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
+    meck:new(httpc, [unstick, passthrough]),
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
         {error, {failed_connect, []}}
     end),
     try
         Result = safe_rel:get_latest_compatible_version(<<"~> 1.4">>),
         ?assertMatch({error, _}, Result)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.
 
 %%====================================================================
@@ -224,15 +224,15 @@ download_version_checksum_mismatch_test() ->
             WrongChecksum =
                 <<"0000000000000000000000000000000000000000000000000000000000000000">>,
             Checksums = #{PlatformKey => WrongChecksum},
-            meck:new(hackney, [passthrough]),
-            meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-                {ok, 200, [], <<"some fake binary data">>}
+            meck:new(httpc, [unstick, passthrough]),
+            meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+                {ok, {{"HTTP/1.1", 200, ""}, [], <<"some fake binary data">>}}
             end),
             try
                 Result = safe_rel:download_version(TempDir, <<"1.4.0">>, Checksums),
                 ?assertMatch({error, {checksum_mismatch, _}}, Result)
             after
-                meck:unload(hackney)
+                meck:unload(httpc)
             end
     end.
 
@@ -247,15 +247,15 @@ download_version_download_error_test() ->
             ok = filelib:ensure_dir(filename:join(TempDir, "dummy")),
             PlatformKey = list_to_binary(Os ++ "-" ++ Arch),
             Checksums = #{PlatformKey => <<"anyvalue">>},
-            meck:new(hackney, [passthrough]),
-            meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
+            meck:new(httpc, [unstick, passthrough]),
+            meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
                 {error, {failed_connect, []}}
             end),
             try
                 Result = safe_rel:download_version(TempDir, <<"1.4.0">>, Checksums),
                 ?assertMatch({error, {download_failed, _, _}}, Result)
             after
-                meck:unload(hackney)
+                meck:unload(httpc)
             end
     end.
 
@@ -278,15 +278,15 @@ download_version_success_test() ->
             _ = file:delete(TmpTar),
             RealChecksum = safe_rel:compute_checksum_data(FakeTarGz),
             Checksums = #{PlatformKey => RealChecksum},
-            meck:new(hackney, [passthrough]),
-            meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-                {ok, 200, [], FakeTarGz}
+            meck:new(httpc, [unstick, passthrough]),
+            meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+                {ok, {{"HTTP/1.1", 200, ""}, [], FakeTarGz}}
             end),
             try
                 Result = safe_rel:download_version(TempDir, <<"1.4.0">>, Checksums),
                 ?assertMatch({ok, _}, Result)
             after
-                meck:unload(hackney),
+                meck:unload(httpc),
                 DownloadDir = filename:join([TempDir, "_build", "safe"]),
                 file:del_dir_r(DownloadDir)
             end
@@ -305,15 +305,15 @@ download_version_untar_error_test() ->
             FakeData = <<"not a valid tar.gz">>,
             RealChecksum = safe_rel:compute_checksum_data(FakeData),
             Checksums = #{PlatformKey => RealChecksum},
-            meck:new(hackney, [passthrough]),
-            meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-                {ok, 200, [], FakeData}
+            meck:new(httpc, [unstick, passthrough]),
+            meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+                {ok, {{"HTTP/1.1", 200, ""}, [], FakeData}}
             end),
             try
                 Result = safe_rel:download_version(TempDir, <<"1.4.0">>, Checksums),
                 ?assertMatch({error, {untar_failed, _}}, Result)
             after
-                meck:unload(hackney),
+                meck:unload(httpc),
                 DownloadDir = filename:join([TempDir, "_build", "safe"]),
                 file:del_dir_r(DownloadDir)
             end
@@ -352,14 +352,14 @@ sort_versions_desc_non_semver_test() ->
     ?assertEqual(<<"xyz">>, hd(Result)).
 
 download_file_http_404_test() ->
-    meck:new(hackney, [passthrough]),
-    meck:expect(hackney, get, fun(_Url, [], <<>>, _Opts) ->
-        {ok, 404, [], <<>>}
+    meck:new(httpc, [unstick, passthrough]),
+    meck:expect(httpc, request, fun(get, {_Url, []}, _HttpOpts, _Opts) ->
+        {ok, {{"HTTP/1.1", 404, ""}, [], <<>>}}
     end),
     try
         %% fetch_versions calls download_file internally
         Result = safe_rel:fetch_versions(),
         ?assertMatch({error, {manifest_fetch_failed, {http_error, 404, _}}}, Result)
     after
-        meck:unload(hackney)
+        meck:unload(httpc)
     end.

@@ -193,30 +193,28 @@ write_binary_file(DestPath, BinaryData) ->
 %% @doc Download file from URL
 -spec download_file(string()) -> {ok, binary()} | {error, term()}.
 download_file(Url) ->
-    application:ensure_all_started(hackney),
+    {ok, _} = application:ensure_all_started(inets),
+    {ok, _} = application:ensure_all_started(ssl),
     #{host := Host} = uri_string:parse(Url),
     HostStr = unicode:characters_to_list(Host),
     SslOpts = [
         {verify, verify_peer},
         {depth, 3},
-        {cacerts, certifi:cacerts()},
+        {cacerts, public_key:cacerts_get()},
         {server_name_indication, HostStr},
         {customize_hostname_check, [
             {match_fun, public_key:pkix_verify_hostname_match_fun(https)}
         ]}
     ],
-    case
-        hackney:get(Url, [], <<>>, [
-            with_body,
-            {pool, false},
-            {ssl_options, SslOpts},
-            {connect_timeout, 10000},
-            {recv_timeout, 60000}
-        ])
-    of
-        {ok, 200, _Headers, Body} ->
+    HttpOpts = [
+        {ssl, SslOpts},
+        {connect_timeout, 10000},
+        {timeout, 60000}
+    ],
+    case httpc:request(get, {Url, []}, HttpOpts, [{body_format, binary}]) of
+        {ok, {{_Vsn, 200, _Reason}, _Headers, Body}} ->
             {ok, iolist_to_binary(Body)};
-        {ok, Code, _Headers, _Body} ->
+        {ok, {{_Vsn, Code, _Reason}, _Headers, _Body}} ->
             {error, {http_error, Code, <<>>}};
         {error, Reason} ->
             {error, {request_failed, Reason}}
