@@ -45,7 +45,7 @@ Add the plugin to your project's `rebar.config`:
 
 ```erlang
 {plugins, [
-  {rebar_safe, "1.1.0"}
+  {rebar_safe, "1.2.0"}
 ]}.
 ```
 
@@ -130,11 +130,19 @@ behaving and you want to see what the plugin thinks it's doing.
 
 ## Development
 
+Before committing, run:
+
 ```bash
-rebar3 compile           # Build the plugin
-rebar3 eunit             # Unit tests
-rebar3 dialyzer          # Type analysis
-rebar3 fmt --check       # Formatting
+make precommit           # Formatting check, unit tests and dialyzer
+```
+
+Or run the steps individually:
+
+```bash
+rebar3 compile                # Build the plugin
+rebar3 eunit                  # Unit tests
+rebar3 as dialyzer dialyzer   # Type analysis (uses the dialyzer profile)
+rebar3 fmt --check            # Formatting
 
 python3 scripts/integration_test.py -v   # End-to-end tests against fixtures
 ```

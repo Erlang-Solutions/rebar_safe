@@ -117,13 +117,13 @@ jobs:
       - name: Restore Dialyzer PLT cache
         uses: actions/cache@v4
         with:
-          path: _build/default/*_plt*
-          key: ${{ runner.os }}-otp-27-plt-${{ hashFiles('rebar.lock') }}
+          path: _build/dialyzer/*_plt*
+          key: ${{ runner.os }}-otp-27-plt-${{ hashFiles('rebar.lock', 'rebar.config') }}
           restore-keys: |
             ${{ runner.os }}-otp-27-plt-
 
       - name: Run Dialyzer
-        run: rebar3 dialyzer
+        run: rebar3 as dialyzer dialyzer
 
   test:
     name: OTP ${{ matrix.otp }} / ${{ matrix.os }}
